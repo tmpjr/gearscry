@@ -2,7 +2,7 @@
 
 **Beta:** expect rough edges and changes.
 
-Scry your WoW Forever character's gear from the terminal.
+Scry your World of Warcraft character's gear from the terminal.
 
 gearscry reads a character's public page on the official armory and gives you
 gear with item stats, character totals and talents, as a summary and as JSON.
@@ -16,7 +16,8 @@ It works as a [Claude Code](https://claude.com/claude-code) skill or as a plain 
 
 | You want to... | In Claude Code, type |
 |---|---|
-| Set up your character (first time) | `/gearscry Firstname Lastname` |
+| Set up your Forever character (first time) | `/gearscry Firstname Lastname` |
+| [Another game version](#which-character-and-version) | `/gearscry classic Name Realm` |
 | Find what to upgrade | `/gearscry what should I replace first?` |
 | Check an item before buying | `/gearscry is Mountainside Buckler an upgrade?` |
 | Plan ahead | `/gearscry which dungeons have upgrades for me?` |
@@ -50,9 +51,45 @@ python3 armory.py --item 13082 --item 4070             # item IDs, several at on
 
 Not installed yet? See [Install](#install-as-a-claude-code-skill).
 
+## Which character and version?
+
+| In Claude Code, type | You get |
+|---|---|
+| `/gearscry` | Your saved character |
+| `/gearscry Firstname Lastname` | A Forever character |
+| `/gearscry classic Name Realm` | A character from another version |
+
+From a shell, replace `/gearscry` with `python3 armory.py`.
+
+The version word goes first. Every version except Forever also needs the realm:
+
+| Game Version | Version word |
+|---|---|
+| World of Warcraft | `retail` |
+| World of Warcraft Classic | `classic` |
+| Burning Crusade Classic | `tbc` |
+| Mists of Pandaria Classic | `mop` |
+| World of Warcraft: Forever | `forever` |
+
+### Your saved character
+
+The first character you look up is saved. Looking up others does not change it.
+To change it, add `--set-default`:
+
+    /gearscry classic Name Realm --set-default
+
+**Forever is the default.** A name without a version word is always a Forever
+character, even if your saved character is from another version.
+
+### Other ways to choose
+
+- Paste an armory link, which sets version, region, realm and name:
+  `/gearscry https://worldofwarcraft.blizzard.com/en-us/classic1x/us/armory/character/<realm>/<name>`
+- Pick from a menu in a terminal: `python3 armory.py --setup`
+
 ## Requirements
 
-Python 3.8+. No extra packages, API key or login.
+Python 3.9+. No extra packages, API key or login.
 
 ## Install as a Claude Code skill
 
@@ -67,16 +104,13 @@ Restart Claude Code if `/gearscry` isn't recognized.
 
 In Claude Code:
 
-    /gearscry Firstname Lastname
+    /gearscry <armory link or character name>
 
 From a shell:
 
-    python3 armory.py "Firstname Lastname" [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
+    python3 armory.py NAME_OR_LINK [--game VERSION] [--realm REALM] [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
 
-The first character you look up is saved, so later you can leave out the name.
-Use `--set-default` to change it.
-
-Output is saved to `~/Documents/gearscry/<region>-<name>.json`. Each run also lists
+Output is saved in `~/Documents/gearscry/`. Each run also lists
 gear changes since the previous export.
 
 ## Limitations
@@ -87,6 +121,8 @@ gear changes since the previous export.
 - Item data comes from Wowhead's public pages, which are unofficial and can change.
   Block, weapon damage, equip effects and random suffixes are not compared.
 - Only the `us` region has been tested.
+- Retail shows the spec name but not talent picks, and item comparisons use
+  Wowhead's base item, not your item's level or upgrades.
 
 ## Development
 
