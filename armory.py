@@ -2,7 +2,7 @@
 """Export a World of Warcraft character from the official armory to JSON.
 
 Usage: python3 armory.py "Firstname Lastname"            (WoW Forever)
-       python3 armory.py Name --game classic --realm Whitemane
+       python3 armory.py classic Name Realm
        python3 armory.py <armory character link>
 """
 import argparse, html, json, os, re, sys, urllib.error, urllib.parse, urllib.request
@@ -240,7 +240,7 @@ def compare(item, gear):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("name", nargs="*", help="character name or armory link (default: your saved character)")
+    parser.add_argument("name", nargs="*", help="[version] name [realm], or an armory link (default: your saved character)")
     parser.add_argument("-g", "--game", choices=list(GAMES), help="game version (default: saved, else forever)")
     parser.add_argument("--realm", help="realm name, needed for every version except forever")
     parser.add_argument("--region", choices=REGIONS, help="default: saved, else us")
@@ -255,7 +255,11 @@ def main():
     if os.path.exists(saved_path):
         with open(saved_path, encoding="utf-8") as file:
             saved = {"game": "forever", **json.load(file)}  # 0.1 saved no game
-    name = " ".join(args.name)
+    words = args.name
+    # Shorthand: "classic Name Realm" instead of --game and --realm.
+    if words and not args.game and words[0].lower() in GAMES:
+        args.game, words = words[0].lower(), words[1:]
+    name = " ".join(words)
     if args.setup or (not name and not saved):
         if not sys.stdin.isatty():
             sys.exit("No saved character yet. Give an armory link, or a name with --game and --realm.")
@@ -267,6 +271,9 @@ def main():
     else:
         game = args.game or saved.get("game", "forever")
         same = saved if saved.get("game") == game else {}
+        # Outside Forever a character name is one word, so the rest is the realm.
+        if game != "forever" and not args.realm and len(words) > 1:
+            name, args.realm = words[0], " ".join(words[1:])
         if not name and not same:
             sys.exit(f"Your saved character is not from {GAMES[game]['label']}. Give a name.")
         choice = {"game": game, "name": name or same["name"],
@@ -274,7 +281,7 @@ def main():
                   "realm": args.realm or same.get("realm")}
     game, region, realm, name = (choice[key] for key in ("game", "region", "realm", "name"))
     if not name or (game != "forever" and not realm):
-        sys.exit(f"{GAMES[game]['label']} needs a character name" + ("." if game == "forever" else " and --realm."))
+        sys.exit(f"{GAMES[game]['label']} needs a character name" + ("." if game == "forever" else " and realm."))
 
     slug, character = fetch_profile(name, region, game, realm)
     # The first character looked up becomes the default.

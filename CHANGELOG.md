@@ -5,6 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 ## Unreleased
 
 - Choose the game version: retail, Classic, Burning Crusade, Mists of Pandaria or Forever.
+- Shorthand: `classic Name Realm`.
 - Paste an armory link instead of typing a name.
 - First-run menu and `--setup` in the terminal.
 - Requires Python 3.9+.

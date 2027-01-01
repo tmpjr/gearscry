@@ -1,7 +1,7 @@
 ---
 name: gearscry
 description: Fetch a World of Warcraft (retail, Classic, TBC, MoP or Forever) character's gear, stats and talents from the official Blizzard armory. Use when the user asks about their character's gear, upgrades, stats or talents, compares an item, or types /gearscry with a character name.
-argument-hint: "<character name or armory link>"
+argument-hint: "[retail|classic|tbc|mop|forever] <name> [realm]"
 ---
 
 # gearscry: World of Warcraft armory
@@ -14,6 +14,11 @@ Arguments given: $ARGUMENTS
 
 If no name was given, run the script with no name: it uses the saved character.
 Add `--set-default` to change the saved character.
+
+A version word can come first, so pass the user's words straight through:
+
+    armory.py Firstname Lastname          (saved version, Forever by default)
+    armory.py classic Name Realm          (also retail, tbc, mop, forever)
 
 An armory character link can replace the name: it sets game, region and realm.
 

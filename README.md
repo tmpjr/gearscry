@@ -16,7 +16,8 @@ It works as a [Claude Code](https://claude.com/claude-code) skill or as a plain 
 
 | You want to... | In Claude Code, type |
 |---|---|
-| Set up your character (first time) | `/gearscry <paste your armory link>` |
+| Set up your character (first time) | `/gearscry Firstname Lastname` |
+| Another game version | `/gearscry classic Name Realm` |
 | Find what to upgrade | `/gearscry what should I replace first?` |
 | Check an item before buying | `/gearscry is Mountainside Buckler an upgrade?` |
 | Plan ahead | `/gearscry which dungeons have upgrades for me?` |
@@ -52,7 +53,13 @@ Not installed yet? See [Install](#install-as-a-claude-code-skill).
 
 ## Choose your game version
 
-Easiest: open your character on the
+Forever is the default: `/gearscry Firstname Lastname`. For another version,
+put its word first, then the name and realm:
+
+    /gearscry classic Name Realm
+    /gearscry tbc Name Realm
+
+You can also open your character on the
 [official armory](https://worldofwarcraft.blizzard.com/en-us/forever/us/armory)
 and paste the link. It sets the game version, region, realm and name:
 
