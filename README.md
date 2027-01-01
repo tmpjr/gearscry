@@ -16,8 +16,8 @@ It works as a [Claude Code](https://claude.com/claude-code) skill or as a plain 
 
 | You want to... | In Claude Code, type |
 |---|---|
-| Set up your character (first time) | `/gearscry Firstname Lastname` |
-| Another game version | `/gearscry classic Name Realm` |
+| Set up your Forever character (first time) | `/gearscry Firstname Lastname` |
+| [Another game version](#which-character-and-version) | `/gearscry classic Name Realm` |
 | Find what to upgrade | `/gearscry what should I replace first?` |
 | Check an item before buying | `/gearscry is Mountainside Buckler an upgrade?` |
 | Plan ahead | `/gearscry which dungeons have upgrades for me?` |
@@ -51,30 +51,43 @@ python3 armory.py --item 13082 --item 4070             # item IDs, several at on
 
 Not installed yet? See [Install](#install-as-a-claude-code-skill).
 
-## Choose your game version
+## Which character and version?
 
-Forever is the default: `/gearscry Firstname Lastname`. For another version,
-put its word first, then the name and realm:
+| In Claude Code, type | You get |
+|---|---|
+| `/gearscry` | Your saved character |
+| `/gearscry Firstname Lastname` | A Forever character |
+| `/gearscry classic Name Realm` | A character from another version |
+| `/gearscry forever Firstname Lastname` | A Forever character, whatever is saved |
 
-    /gearscry classic Name Realm
-    /gearscry tbc Name Realm
+From a shell, replace `/gearscry` with `python3 armory.py`.
 
-You can also open your character on the
-[official armory](https://worldofwarcraft.blizzard.com/en-us/forever/us/armory)
-and paste the link. It sets the game version, region, realm and name:
+The version word goes first. Every version except Forever also needs the realm:
 
-    /gearscry https://worldofwarcraft.blizzard.com/en-us/classic1x/us/armory/character/<realm>/<name>
+| Game Version | Version word |
+|---|---|
+| World of Warcraft | `retail` |
+| World of Warcraft Classic | `classic` |
+| Burning Crusade Classic | `tbc` |
+| Mists of Pandaria Classic | `mop` |
+| World of Warcraft: Forever | `forever` |
 
-Or run `/gearscry` (or `python3 armory.py` in a terminal) with no saved character
-and pick from the list. It is remembered; `python3 armory.py --setup` changes it.
+### Your saved character
 
-| Game Version | `--game` | Needs `--realm` |
-|---|---|---|
-| World of Warcraft | `retail` | yes |
-| World of Warcraft Classic | `classic` | yes |
-| Burning Crusade Classic | `tbc` | yes |
-| Mists of Pandaria Classic | `mop` | yes |
-| World of Warcraft: Forever (default) | `forever` | no |
+The first character you look up is saved. Looking up others does not change it.
+To change it, add `--set-default`:
+
+    /gearscry classic Name Realm --set-default
+
+**A lookup without a version word uses your saved character's version.** If you
+saved a Classic character, type `forever Firstname Lastname` for a Forever one.
+Before anything is saved, it means Forever.
+
+### Other ways to choose
+
+- Paste an armory link, which sets version, region, realm and name:
+  `/gearscry https://worldofwarcraft.blizzard.com/en-us/classic1x/us/armory/character/<realm>/<name>`
+- Pick from a menu in a terminal: `python3 armory.py --setup`
 
 ## Requirements
 
@@ -98,9 +111,6 @@ In Claude Code:
 From a shell:
 
     python3 armory.py NAME_OR_LINK [--game VERSION] [--realm REALM] [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
-
-The first character you look up is saved, so later you can leave out the name.
-Use `--set-default` to change it.
 
 Output is saved in `~/Documents/gearscry/`. Each run also lists
 gear changes since the previous export.
