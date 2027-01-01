@@ -1,5 +1,7 @@
 # gearscry
 
+**Beta:** expect rough edges and changes.
+
 Scry your WoW Forever character's gear from the terminal.
 
 gearscry reads a character's public page on the official armory and gives you
@@ -85,6 +87,14 @@ gear changes since the previous export.
 - Item data comes from Wowhead's public pages, which are unofficial and can change.
   Block, weapon damage, equip effects and random suffixes are not compared.
 - Only the `us` region has been tested.
+
+## Development
+
+- `main`: released versions only, each one tagged.
+- `dev`: integration branch for the next release.
+- `feature/<name>` (or `fix/<name>`): branch from `dev`, merge back by pull request.
+
+To release, update [CHANGELOG.md](CHANGELOG.md), merge `dev` into `main`, and tag it `vX.Y.Z`.
 
 ## License
 
