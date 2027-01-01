@@ -2,7 +2,7 @@
 
 **Beta:** expect rough edges and changes.
 
-Scry your WoW Forever character's gear from the terminal.
+Scry your World of Warcraft character's gear from the terminal.
 
 gearscry reads a character's public page on the official armory and gives you
 gear with item stats, character totals and talents, as a summary and as JSON.
@@ -16,7 +16,7 @@ It works as a [Claude Code](https://claude.com/claude-code) skill or as a plain 
 
 | You want to... | In Claude Code, type |
 |---|---|
-| Set up your character (first time) | `/gearscry Firstname Lastname` |
+| Set up your character (first time) | `/gearscry <paste your armory link>` |
 | Find what to upgrade | `/gearscry what should I replace first?` |
 | Check an item before buying | `/gearscry is Mountainside Buckler an upgrade?` |
 | Plan ahead | `/gearscry which dungeons have upgrades for me?` |
@@ -50,9 +50,28 @@ python3 armory.py --item 13082 --item 4070             # item IDs, several at on
 
 Not installed yet? See [Install](#install-as-a-claude-code-skill).
 
+## Choose your game version
+
+Easiest: open your character on the
+[official armory](https://worldofwarcraft.blizzard.com/en-us/forever/us/armory)
+and paste the link. It sets the game version, region, realm and name:
+
+    /gearscry https://worldofwarcraft.blizzard.com/en-us/classic1x/us/armory/character/<realm>/<name>
+
+Or run `/gearscry` (or `python3 armory.py` in a terminal) with no saved character
+and pick from the list. It is remembered; `python3 armory.py --setup` changes it.
+
+| Game Version | `--game` | Needs `--realm` |
+|---|---|---|
+| World of Warcraft | `retail` | yes |
+| World of Warcraft Classic | `classic` | yes |
+| Burning Crusade Classic | `tbc` | yes |
+| Mists of Pandaria Classic | `mop` | yes |
+| World of Warcraft: Forever (default) | `forever` | no |
+
 ## Requirements
 
-Python 3.8+. No extra packages, API key or login.
+Python 3.9+. No extra packages, API key or login.
 
 ## Install as a Claude Code skill
 
@@ -67,16 +86,16 @@ Restart Claude Code if `/gearscry` isn't recognized.
 
 In Claude Code:
 
-    /gearscry Firstname Lastname
+    /gearscry <armory link or character name>
 
 From a shell:
 
-    python3 armory.py "Firstname Lastname" [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
+    python3 armory.py NAME_OR_LINK [--game VERSION] [--realm REALM] [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
 
 The first character you look up is saved, so later you can leave out the name.
 Use `--set-default` to change it.
 
-Output is saved to `~/Documents/gearscry/<region>-<name>.json`. Each run also lists
+Output is saved in `~/Documents/gearscry/`. Each run also lists
 gear changes since the previous export.
 
 ## Limitations
@@ -87,6 +106,8 @@ gear changes since the previous export.
 - Item data comes from Wowhead's public pages, which are unofficial and can change.
   Block, weapon damage, equip effects and random suffixes are not compared.
 - Only the `us` region has been tested.
+- Retail shows the spec name but not talent picks, and item comparisons use
+  Wowhead's base item, not your item's level or upgrades.
 
 ## Development
 

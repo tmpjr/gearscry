@@ -1,23 +1,79 @@
 #!/usr/bin/env python3
-"""Export a WoW Forever character from the official armory to JSON.
+"""Export a World of Warcraft character from the official armory to JSON.
 
-Usage: python3 armory.py "Firstname Lastname" [--region us]
+Usage: python3 armory.py "Firstname Lastname"            (WoW Forever)
+       python3 armory.py Name --game classic --realm Whitemane
+       python3 armory.py <armory character link>
 """
 import argparse, html, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
-URL = "https://worldofwarcraft.blizzard.com/en-us/forever/{region}/armory/character/{slug}"
+URL = "https://worldofwarcraft.blizzard.com/en-us/{path}/{region}/armory/character/{character}"
+
+# In the order of the armory's "Game Version" menu. Forever has no realm in its addresses.
+GAMES = {
+    "retail": {"label": "World of Warcraft", "path": "modern", "wowhead": ""},
+    "classic": {"label": "World of Warcraft Classic", "path": "classic1x", "wowhead": "/classic"},
+    "tbc": {"label": "Burning Crusade Classic", "path": "classicann", "wowhead": "/tbc"},
+    "mop": {"label": "Mists of Pandaria Classic", "path": "classic", "wowhead": "/mop-classic"},
+    "forever": {"label": "World of Warcraft: Forever", "path": "forever", "wowhead": "/forever"},
+}
+REGIONS = ["us", "eu", "kr", "tw"]
+SAVED = "~/.config/gearscry/default.json"
+
+LINK = re.compile(
+    r"worldofwarcraft\.blizzard\.com/[a-z]{2}-[a-z]{2}/"
+    r"(?:(?P<path>[a-z0-9]+)/(?P<region>us|eu|kr|tw)/armory/character|character/(?P<retail>us|eu|kr|tw))/"
+    r"(?P<character>[^?#\s]+)", re.I)
 
 
-def fetch_profile(name, region):
-    slug = "-".join(name.lower().split())
-    url = URL.format(region=region, slug=urllib.parse.quote(slug))
+def parse_link(link):
+    match = LINK.search(link)
+    paths = {game["path"]: key for key, game in GAMES.items()} | {"worldsoul": "retail"}
+    game = match and ("retail" if match["retail"] else paths.get(match["path"].lower()))
+    parts = urllib.parse.unquote(match["character"]).strip("/").split("/") if game else []
+    if len(parts) < (1 if game == "forever" else 2):
+        sys.exit(f"Not an armory character link: {link}")
+    return {"game": game, "region": (match["retail"] or match["region"]).lower(),
+            "realm": None if game == "forever" else parts[0],
+            "name": parts[0].replace("-", " ") if game == "forever" else parts[1]}
+
+
+def to_slug(text):
+    return "-".join(text.lower().replace("'", "").split())
+
+
+def ask_character():
+    """First-run setup in a terminal."""
+    print("Paste your armory character link, or choose a Game Version:")
+    for number, game in enumerate(GAMES.values(), 1):
+        print(f'  {number}. {game["label"]}')
+    keys = list(GAMES)
+    answer = input("Link or number: ").strip()
+    if LINK.search(answer):
+        return parse_link(answer)
+    if answer not in [str(n) for n in range(1, len(keys) + 1)]:
+        sys.exit(f"Enter a link or a number from 1 to {len(keys)}.")
+    game = keys[int(answer) - 1]
+    region = input(f'Region ({", ".join(REGIONS)}) [us]: ').strip().lower() or "us"
+    if region not in REGIONS:
+        sys.exit(f"Unknown region: {region}")
+    realm = None if game == "forever" else input("Realm: ").strip()
+    return {"game": game, "region": region, "realm": realm, "name": input("Character name: ").strip()}
+
+
+def fetch_profile(name, region, game, realm):
+    slug = to_slug(name)
+    parts = [slug] if game == "forever" else [to_slug(realm), slug]
+    url = URL.format(path=GAMES[game]["path"], region=region,
+                     character="/".join(urllib.parse.quote(part, safe="") for part in parts))
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             page = response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        sys.exit(f"Armory returned HTTP {error.code} for {url}")
+        # The armory answers 500, not 404, for some characters it does not have.
+        sys.exit(f"Armory returned HTTP {error.code} for {url} (check the name, realm and game version)")
     except urllib.error.URLError as error:
         sys.exit(f"Could not reach the armory: {error.reason}")
     match = re.search(r"characterProfileInitialState\s*=\s*", page)
@@ -27,6 +83,11 @@ def fetch_profile(name, region):
     return slug, data["character"]
 
 
+def stat_name(text):
+    """One name for a rating stat, whether it is a sentence or a "+N" line."""
+    return re.sub(r"^(Increases your|Increases|Improves) ", "", text).title()
+
+
 def simplify_item(item):
     return {
         "name": item.get("name"),
@@ -34,7 +95,10 @@ def simplify_item(item):
         "quality": item.get("quality", {}).get("name"),
         "type": item.get("item_subclass", {}).get("name"),
         "armor": item.get("armor", {}).get("value"),
-        "stats": {s["type"]["name"]: s["value"] for s in item.get("stats", [])},
+        # Classic names rating stats as sentences ("Improves ... by %s.").
+        # Negated stats are the greyed-out ones that do not apply to the active spec.
+        "stats": {stat_name(s["type"]["name"].replace(" by %s.", "")): s["value"]
+                  for s in item.get("stats", []) if not s.get("is_negated")},
         # Damage, effects, enchants and set bonuses are kept as the armory sends them.
         **{k: item[k] for k in ("weapon", "spells", "enchantments", "set") if k in item},
     }
@@ -43,13 +107,14 @@ def simplify_item(item):
 def export(character):
     stats = {}
     for group in character.get("stats", {}).get("groups", []):
-        stats[group["name"]] = {s["slug"]: s.get("value", {}) for s in group["stats"]}
+        stats[group["name"]] = {s["slug"]: s.get("value", {}) for s in group["stats"] if s}
     return {
         "name": f'{character.get("name", "")} {character.get("surname", "")}'.strip(),
         "level": character.get("level"),
         "race": character.get("race", {}).get("name"),
         "class": character.get("class", {}).get("name"),
         "faction": character.get("faction", {}).get("name"),
+        "spec": (character.get("spec") or {}).get("name"),
         "lastUpdated": character.get("lastUpdatedTimestamp", {}).get("iso8601"),
         "gear": {slot: simplify_item(i) for slot, i in character.get("gear", {}).items()},
         "stats": stats,
@@ -63,6 +128,7 @@ def export(character):
 
 def summarize(data, previous):
     print(f'{data["name"]}: level {data["level"]} {data["race"]} {data["class"]} ({data["faction"]})')
+    print(f'Game version: {GAMES[data["game"]]["label"]}')
     print(f'Armory last updated: {data["lastUpdated"]}\n')
     for slot, item in data["gear"].items():
         parts = [f'{item["armor"]} armor'] if item["armor"] else []
@@ -75,7 +141,12 @@ def summarize(data, previous):
             if value is not None:
                 totals.append(f"{key} {round(value, 2)}")
     print("\nTotals: " + ", ".join(totals))
+    # Retail reports only the active spec's name; Classic versions list points and picks.
+    if data["spec"]:
+        print(f'Spec: {data["spec"]}')
     for tree in data["talents"]:
+        if tree["points"] is None:
+            continue
         print(f'{tree["tree"]} ({tree["points"]}): ' + ", ".join(f"{n} {r}" for n, r in tree["picked"].items()))
     if previous:
         old, new = previous["gear"], data["gear"]
@@ -88,7 +159,7 @@ def summarize(data, previous):
         print("\n".join(changes))
 
 
-WOWHEAD = "https://www.wowhead.com/forever"
+WOWHEAD = "https://www.wowhead.com"
 
 # Wowhead inventory slot id -> armory gear keys it competes with
 SLOTS = {1: ["head"], 2: ["neck"], 3: ["shoulder"], 5: ["chest"], 20: ["chest"], 6: ["waist"],
@@ -106,10 +177,10 @@ def get(url):
         sys.exit(f"Item lookup failed for {url}: {error}")
 
 
-def find_item_id(query):
+def find_item_id(query, base):
     if query.isdigit():
         return int(query)
-    url = f"{WOWHEAD}/search/suggestions-template?q={urllib.parse.quote_plus(query)}"
+    url = f"{base}/search/suggestions-template?q={urllib.parse.quote_plus(query)}"
     items = [r for r in json.loads(get(url)).get("results", []) if r.get("type") == 3]
     exact = [r for r in items if r["name"].lower() == query.lower()]
     if len(exact) == 1:
@@ -118,9 +189,10 @@ def find_item_id(query):
     sys.exit(f"No single match for {query!r}. Try an item ID.\n{matches}")
 
 
-def fetch_item(query):
-    item_id = find_item_id(query)
-    item = ET.fromstring(get(f"{WOWHEAD}/item={item_id}&xml")).find("item")
+def fetch_item(query, game):
+    base = WOWHEAD + GAMES[game]["wowhead"]
+    item_id = find_item_id(query, base)
+    item = ET.fromstring(get(f"{base}/item={item_id}&xml")).find("item")
     if item is None:
         sys.exit(f"No item with ID {item_id}")
     tooltip = re.sub(r"<!--.*?-->", "", item.findtext("htmlTooltip", ""))
@@ -133,7 +205,9 @@ def fetch_item(query):
             armor = int(match[1])
         elif match := re.fullmatch(r"\+(\d+) (.+)", line):
             stat = "Bonus Armor" if match[2] == "Armor" else match[2]
-            stats[stat] = int(match[1])
+            stats[stat_name(stat)] = int(match[1])
+        elif match := re.fullmatch(r"Equip: ((?:Increases|Improves) [a-z ]+?) by (\d+) ?\.", line):
+            stats[stat_name(match[1])] = int(match[2])
     slot = item.find("inventorySlot")
     return {"id": item_id, "name": item.findtext("name"), "armor": armor, "stats": stats,
             "slot": int(slot.get("id", 0)) if slot is not None else 0, "lines": lines}
@@ -166,41 +240,64 @@ def compare(item, gear):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("name", nargs="*", help="character name, e.g. Firstname Lastname (default: your saved one)")
+    parser.add_argument("name", nargs="*", help="character name or armory link (default: your saved character)")
+    parser.add_argument("-g", "--game", choices=list(GAMES), help="game version (default: saved, else forever)")
+    parser.add_argument("--realm", help="realm name, needed for every version except forever")
+    parser.add_argument("--region", choices=REGIONS, help="default: saved, else us")
     parser.add_argument("--set-default", action="store_true", help="make this your saved character")
+    parser.add_argument("--setup", action="store_true", help="choose game version and character from a menu")
     parser.add_argument("-i", "--item", action="append", default=[], help="item name or ID to compare with your gear (repeatable)")
-    parser.add_argument("--region", default="us", choices=["us", "eu", "kr", "tw"])
-    parser.add_argument("-o", "--output", help="output file (default: ~/Documents/gearscry/<region>-<name>.json)")
+    parser.add_argument("-o", "--output", help="output file (default: in ~/Documents/gearscry/)")
     args = parser.parse_args()
 
-    saved = os.path.expanduser("~/.config/gearscry/default.json")
+    saved_path = os.path.expanduser(SAVED)
+    saved = {}
+    if os.path.exists(saved_path):
+        with open(saved_path, encoding="utf-8") as file:
+            saved = {"game": "forever", **json.load(file)}  # 0.1 saved no game
     name = " ".join(args.name)
-    if not name:
-        if not os.path.exists(saved):
-            sys.exit("No saved character yet. Run once with a name.")
-        with open(saved, encoding="utf-8") as file:
-            default = json.load(file)
-        name, args.region = default["name"], default["region"]
-    slug, character = fetch_profile(name, args.region)
+    if args.setup or (not name and not saved):
+        if not sys.stdin.isatty():
+            sys.exit("No saved character yet. Give an armory link, or a name with --game and --realm.")
+        choice, args.set_default = ask_character(), True
+    elif "://" in name and not LINK.search(name):
+        sys.exit(f"Not an armory character link: {name}")
+    elif LINK.search(name):
+        choice = parse_link(name)
+    else:
+        game = args.game or saved.get("game", "forever")
+        same = saved if saved.get("game") == game else {}
+        if not name and not same:
+            sys.exit(f"Your saved character is not from {GAMES[game]['label']}. Give a name.")
+        choice = {"game": game, "name": name or same["name"],
+                  "region": args.region or saved.get("region", "us"),
+                  "realm": args.realm or same.get("realm")}
+    game, region, realm, name = (choice[key] for key in ("game", "region", "realm", "name"))
+    if not name or (game != "forever" and not realm):
+        sys.exit(f"{GAMES[game]['label']} needs a character name" + ("." if game == "forever" else " and --realm."))
+
+    slug, character = fetch_profile(name, region, game, realm)
     # The first character looked up becomes the default.
-    if args.set_default or not os.path.exists(saved):
-        os.makedirs(os.path.dirname(saved), exist_ok=True)
-        with open(saved, "w", encoding="utf-8") as file:
-            json.dump({"name": name, "region": args.region}, file)
-    slug = re.sub(r"[^\w-]", "", slug)
-    path = args.output or os.path.expanduser(f"~/Documents/gearscry/{args.region}-{slug}.json")
+    if args.set_default or not saved:
+        os.makedirs(os.path.dirname(saved_path), exist_ok=True)
+        with open(saved_path, "w", encoding="utf-8") as file:
+            json.dump(choice, file)
+    # Forever keeps its 0.1 file name so gear changes carry over.
+    stem = [region, slug] if game == "forever" else [game, region, to_slug(realm), slug]
+    stem = "-".join(re.sub(r"[^\w-]", "", part) for part in stem)
+    path = args.output or os.path.expanduser(f"~/Documents/gearscry/{stem}.json")
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     previous = None
     if os.path.exists(path):
         with open(path, encoding="utf-8") as file:
             previous = json.load(file)
-    data = export(character)
+    data = {"game": game, **export(character)}
     with open(path, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=2, ensure_ascii=False)
     summarize(data, previous)
     print(f"\nSaved {path}")
     for query in args.item:
-        compare(fetch_item(query), data["gear"])
+        compare(fetch_item(query, game), data["gear"])
 
 
 if __name__ == "__main__":
