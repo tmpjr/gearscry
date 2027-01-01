@@ -241,7 +241,7 @@ def compare(item, gear):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("name", nargs="*", help="[version] name [realm], or an armory link (default: your saved character)")
-    parser.add_argument("-g", "--game", choices=list(GAMES), help="game version (default: saved, else forever)")
+    parser.add_argument("-g", "--game", choices=list(GAMES), help="game version (default: forever; with no name, your saved one)")
     parser.add_argument("--realm", help="realm name, needed for every version except forever")
     parser.add_argument("--region", choices=REGIONS, help="default: saved, else us")
     parser.add_argument("--set-default", action="store_true", help="make this your saved character")
@@ -269,7 +269,8 @@ def main():
     elif LINK.search(name):
         choice = parse_link(name)
     else:
-        game = args.game or saved.get("game", "forever")
+        # A name without a version word is a Forever character.
+        game = args.game or ("forever" if name else saved.get("game", "forever"))
         same = saved if saved.get("game") == game else {}
         # Outside Forever a character name is one word, so the rest is the realm.
         if game != "forever" and not args.realm and len(words) > 1:

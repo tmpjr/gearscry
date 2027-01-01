@@ -58,7 +58,6 @@ Not installed yet? See [Install](#install-as-a-claude-code-skill).
 | `/gearscry` | Your saved character |
 | `/gearscry Firstname Lastname` | A Forever character |
 | `/gearscry classic Name Realm` | A character from another version |
-| `/gearscry forever Firstname Lastname` | A Forever character, whatever is saved |
 
 From a shell, replace `/gearscry` with `python3 armory.py`.
 
@@ -79,9 +78,8 @@ To change it, add `--set-default`:
 
     /gearscry classic Name Realm --set-default
 
-**A lookup without a version word uses your saved character's version.** If you
-saved a Classic character, type `forever Firstname Lastname` for a Forever one.
-Before anything is saved, it means Forever.
+**Forever is the default.** A name without a version word is always a Forever
+character, even if your saved character is from another version.
 
 ### Other ways to choose
 

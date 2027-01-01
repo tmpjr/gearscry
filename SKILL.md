@@ -17,7 +17,7 @@ Add `--set-default` to change the saved character.
 
 A version word can come first, so pass the user's words straight through:
 
-    armory.py Firstname Lastname          (saved version, Forever by default)
+    armory.py Firstname Lastname          (Forever, the default)
     armory.py classic Name Realm          (also retail, tbc, mop, forever)
 
 An armory character link can replace the name: it sets game, region and realm.
