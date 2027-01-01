@@ -8,6 +8,46 @@ It works as a [Claude Code](https://claude.com/claude-code) skill or as a plain 
 
 *Unofficial. Not affiliated with or endorsed by Blizzard Entertainment.*
 
+## 🚀 Quick start
+
+> **Ask Claude Code about your gear. No screenshots, no typing out stats.**
+
+| You want to... | In Claude Code, type |
+|---|---|
+| Set up your character (first time) | `/gearscry Firstname Lastname` |
+| Find what to upgrade | `/gearscry what should I replace first?` |
+| Check an item before buying | `/gearscry is Mountainside Buckler an upgrade?` |
+| Plan ahead | `/gearscry which dungeons have upgrades for me?` |
+
+### Example session in Claude Code
+
+*Illustrative: the wording of Claude's answer will vary.*
+
+```text
+> /gearscry is Mountainside Buckler an upgrade?
+
+⏺ Bash(python3 ~/.claude/skills/gearscry/armory.py --item "Mountainside Buckler")
+  ⎿  Swapping out Jouster's Crest (offhand):
+       +561 Armor
+       +5 Intellect
+       +12 Spirit
+       -9 Stamina
+       -50 Bonus Armor
+
+⏺ Yes, it's an upgrade. You gain a lot of armor and block (25 vs 17) and give
+  up 9 Stamina. Spirit does little for a tank, so buy it for the armor.
+```
+
+Without Claude Code:
+
+```sh
+python3 armory.py "Firstname Lastname"                 # your gear, stats, talents
+python3 armory.py --item "Mountainside Buckler"        # compare an item with yours
+python3 armory.py --item 13082 --item 4070             # item IDs, several at once
+```
+
+Not installed yet? See [Install](#install-as-a-claude-code-skill).
+
 ## Requirements
 
 Python 3.8+. No extra packages, API key or login.
@@ -29,7 +69,10 @@ In Claude Code:
 
 From a shell:
 
-    python3 armory.py "Firstname Lastname" [--region us|eu|kr|tw] [-o file.json]
+    python3 armory.py "Firstname Lastname" [--region us|eu|kr|tw] [-o file.json] [--item NAME_OR_ID]
+
+The first character you look up is saved, so later you can leave out the name.
+Use `--set-default` to change it.
 
 Output is saved to `~/Documents/gearscry/<region>-<name>.json`. Each run also lists
 gear changes since the previous export.
@@ -39,6 +82,8 @@ gear changes since the previous export.
 - It reads data embedded in the armory web page, not a supported API, so a page
   change can break it. Check Blizzard's terms of use before relying on it.
 - The armory can lag behind the game.
+- Item data comes from Wowhead's public pages, which are unofficial and can change.
+  Block, weapon damage, equip effects and random suffixes are not compared.
 - Only the `us` region has been tested.
 
 ## License
